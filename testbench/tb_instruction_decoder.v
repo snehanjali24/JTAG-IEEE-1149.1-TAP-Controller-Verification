@@ -36,8 +36,9 @@ module tb_instruction_decoder;
     // Testbench Signals
     //--------------------------------------------------------------------------
 
-    reg  [IR_WIDTH-1:0] ir_out;
+    reg  [IR_WIDTH-1:0] ir_out;    //Provides the instruction input to the decoder.
 
+    //Observes the three decoded outputs.
     wire mode_extest;
     wire sample_preload_sel;
     wire bypass_sel;
@@ -89,10 +90,10 @@ module tb_instruction_decoder;
         // Verify all possible instructions
         //----------------------------------------------------------------------
 
-        for(i=0;i<8;i=i+1)
+        for(i=0;i<8;i=i+1)    //Tests values from 0 through 7.
         begin
 
-            ir_out = i[IR_WIDTH-1:0];
+            ir_out = i[IR_WIDTH-1:0];    //Converts the loop variable into a three-bit instruction.
 
             #10;
 
@@ -104,7 +105,7 @@ module tb_instruction_decoder;
                 // EXTEST
                 //--------------------------------------------------------------
 
-                3'b000:
+                3'b000:        //When instruction is 000
                 begin
 
                     if(!(mode_extest &&
@@ -174,6 +175,7 @@ module tb_instruction_decoder;
             // One-Hot Decode Check
             //--------------------------------------------------------------
 
+            //Checks that exactly one of the three outputs is active.
             if((mode_extest +
                 sample_preload_sel +
                 bypass_sel) != 1)
