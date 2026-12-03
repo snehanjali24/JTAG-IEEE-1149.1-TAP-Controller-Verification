@@ -29,13 +29,13 @@ module bypass_register (
     output wire tdo
 );
  
-    reg bypass_ff;
+    reg bypass_ff;     //Declares a one-bit storage element.
  
     always @(posedge tck or negedge trst_n) begin
         if (!trst_n) begin
             bypass_ff <= 1'b0;
         end else if (capture_dr) begin
-            bypass_ff <= 1'b0;      // Mandatory fixed capture value
+            bypass_ff <= 1'b0;      // Loads the mandatory fixed zero during Capture-DR.
         end else if (shift_dr) begin
             bypass_ff <= tdi;
         end
