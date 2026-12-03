@@ -22,7 +22,7 @@
 
 module boundary_scan_cell ( 
     input  wire tck,          // Test Clock
-    input  wire trst_n,       // Asynchronous active-low Test Reset
+    input  wire trst_n,       // Asynchronous active-low Test Reset It allows the scan storage elements to enter a known safe state without waiting for a clock edge.
     input  wire capture_dr,   // TAP state: CaptureDR (1 cycle pulse)
     input  wire shift_dr,     // TAP state: ShiftDR   (level, held during shift)
     input  wire update_dr,    // TAP state: UpdateDR  (1 cycle pulse)
@@ -35,7 +35,7 @@ module boundary_scan_cell (
 );
  
     reg shift_ff;   // Capture/Shift storage element
-    reg update_ff;  // Update (preload) storage element
+    reg update_ff;  // Update (preload) storage element Stores the test value that will be applied during EXTEST.
  
     // -------------------------------------------------------------------
     // Capture / Shift stage
@@ -52,7 +52,7 @@ module boundary_scan_cell (
             shift_ff <= si;          // Shift scan data toward TDO
         end
     end
- 
+ //Since Capture-DR and Shift-DR are generated from mutually exclusive TAP states, they do not operate simultaneously.
     assign so = shift_ff;
  
     // -------------------------------------------------------------------
@@ -64,7 +64,7 @@ module boundary_scan_cell (
         if (!trst_n) begin
             update_ff <= 1'b0;
         end else if (update_dr) begin
-            update_ff <= shift_ff;
+            update_ff <= shift_ff;    //copies the shift register value into the update register.
         end
     end
  
