@@ -26,11 +26,11 @@ reg  [WIDTH-1:0] a;
 reg  [WIDTH-1:0] b;
 wire [2*WIDTH-1:0] product;
 
-integer errors;
-integer total_tests;
+integer errors;    //Number of failed comparisons.
+integer total_tests;    //Number of exhaustive combinations checked
 integer i,j;
 
-reg [2*WIDTH-1:0] expected;
+reg [2*WIDTH-1:0] expected;    //Stores the expected multiplication result.
 
 //--------------------------------------------------------------------------
 // DUT
@@ -72,20 +72,21 @@ begin
         for(j=0;j<16;j=j+1)
         begin
 
+            //Applies the current operands.
             a = i;
             b = j;
 
             #10;
 
-            expected = i*j;
+            expected = i*j;    //Calculates the reference result using Verilog multiplication.
 
-            total_tests = total_tests + 1;
+            total_tests = total_tests + 1;    //Increments the test counter.
 
-            if(product !== expected)
+            if(product !== expected)    //it also detects unknown and high-impedance values.
             begin
-                errors = errors + 1;
+                errors = errors + 1;    //Increments the error counter if the comparison fails.
 
-                $display("[FAIL] A=%0d B=%0d Expected=%0d Got=%0d",
+                $display("[FAIL] A=%0d B=%0d Expected=%0d Got=%0d",     //Prints the failing operands, expected result and actual result.
                          a,b,expected,product);
             end
 
