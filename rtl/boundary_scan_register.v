@@ -21,7 +21,7 @@
 
 
 module boundary_scan_register #(
-    parameter NUM_CELLS = 16
+    parameter NUM_CELLS = 16     //number of boundary scan cells.
 ) (
     input  wire                  tck,
     input  wire                  trst_n,
@@ -36,14 +36,14 @@ module boundary_scan_register #(
 );
  
     // Internal scan-link wires connecting SO(i) -> SI(i+1)
-    wire [NUM_CELLS:0] scan_link;
+    wire [NUM_CELLS:0] scan_link;    //Creates the serial connection network.
  
-    assign scan_link[0]        = tdi;
-    assign tdo                 = scan_link[NUM_CELLS];
+    assign scan_link[0]        = tdi;   //Connects external TDI to the first cell.
+    assign tdo                 = scan_link[NUM_CELLS];  //Connects the final cell's serial output to TDO
  
-    genvar i;
+    genvar i;     //genvar is used during elaboration to generate hardware instances.
     generate
-        for (i = 0; i < NUM_CELLS; i = i + 1) begin : bsc_chain
+        for (i = 0; i < NUM_CELLS; i = i + 1) begin : bsc_chain     //Creates one boundary scan cell for each index.
             boundary_scan_cell u_bsc (
                 .tck         (tck),
                 .trst_n      (trst_n),
@@ -51,9 +51,9 @@ module boundary_scan_register #(
                 .shift_dr    (shift_dr),
                 .update_dr   (update_dr),
                 .mode_extest (mode_extest),
-                .si          (scan_link[i]),
+                .si          (scan_link[i]),   //Connects the current cell's serial input to the previous stage.
                 .pi          (pi[i]),
-                .so          (scan_link[i+1]),
+                .so          (scan_link[i+1]),    //Connects this cell's serial output to the next stage.
                 .po          (po[i])
             );
         end
