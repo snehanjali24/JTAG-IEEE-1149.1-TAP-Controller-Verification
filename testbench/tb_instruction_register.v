@@ -25,7 +25,7 @@
 // Project     : IEEE 1149.1 JTAG Boundary Scan
 // Module      : tb_instruction_register
 // Description : Self-Checking Testbench for Instruction Register
-// Author      : Akhil
+// Author      : Snehanjali
 //==============================================================================
 
 module tb_instruction_register;
@@ -45,6 +45,7 @@ module tb_instruction_register;
 
     reg                  tdi;
 
+    //Serial output and active instruction.
     wire                 tdo;
     wire [IR_WIDTH-1:0]  ir_out;
 
@@ -122,13 +123,14 @@ module tb_instruction_register;
         // Reset
         //----------------------------------------------------------------------
 
+        //Deasserts reset and waits for signals to settle.
         @(negedge tck);
 
         trst_n = 1;
 
         #1;
 
-        check(ir_out == 3'b111,
+        check(ir_out == 3'b111,        //Checks that the active instruction defaults to BYPASS.
               "Reset : IR should initialize to BYPASS (111)");
 
         if(errors==0)
@@ -138,8 +140,9 @@ module tb_instruction_register;
         // Capture-IR
         //----------------------------------------------------------------------
 
-        capture_ir = 1;
+        capture_ir = 1;    //Enables instruction capture.
 
+        //Loads the capture pattern into the instruction shift register.
         @(posedge tck);
 
         #1;
@@ -157,8 +160,9 @@ module tb_instruction_register;
         // Shift in 000 (LSB first)
         //----------------------------------------------------------------------
 
-        shift_ir = 1;
+        shift_ir = 1;    //Enables serial shifting.
 
+        //Shifts the first zero into the register.The same sequence repeats three times to load 000
         tdi = 0;
         @(posedge tck); #1;
 
@@ -168,7 +172,7 @@ module tb_instruction_register;
         tdi = 0;
         @(posedge tck); #1;
 
-        shift_ir = 0;
+        shift_ir = 0;    //Stops shifting.
 
         if(errors==0)
             $display("[PASS] Shift-IR");
@@ -179,13 +183,14 @@ module tb_instruction_register;
 
         update_ir = 1;
 
+        //Copies the shifted instruction into ir_out.
         @(posedge tck);
 
         #1;
 
         update_ir = 0;
 
-        check(ir_out == 3'b000,
+        check(ir_out == 3'b000,    //Checks that EXTEST was correctly loaded.
               "Update-IR : Instruction should become EXTEST (000)");
 
         if(errors==0)
@@ -197,9 +202,9 @@ module tb_instruction_register;
 
         shift_ir = 1;
 
-        for(i=0;i<3;i=i+1)
+        for(i=0;i<3;i=i+1)    //Executes three shift cycles.
         begin
-            tdi = 1'b1;
+            tdi = 1'b1;    //Shifts a one into the register on every cycle After three cycles, the register contains 111
             @(posedge tck);
             #1;
         end
@@ -215,7 +220,7 @@ module tb_instruction_register;
         update_ir = 0;
 
         check(ir_out == 3'b111,
-              "Instruction should update to BYPASS (111)");
+              "Instruction should update to BYPASS (111)");        //Verifies BYPASS.
 
         if(errors==0)
             $display("[PASS] BYPASS Instruction");
