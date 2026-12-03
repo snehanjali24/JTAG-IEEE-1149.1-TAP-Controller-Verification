@@ -97,13 +97,14 @@ module tb_boundary_scan_cell;
 
         errors = 0;
 
-        trst_n      = 0;
+        trst_n      = 0;    //Initially asserts reset.
 
+        //Disables all scan operations.
         capture_dr  = 0;
         shift_dr    = 0;
         update_dr   = 0;
 
-        mode_extest = 0;
+        mode_extest = 0;    //Starts in functional mode.
 
         si = 0;
         pi = 0;
@@ -118,13 +119,13 @@ module tb_boundary_scan_cell;
 
         @(negedge tck);
 
-        trst_n = 1;
+        trst_n = 1;    //Deasserts reset on a falling clock edge.
 
         @(posedge tck);
 
         #1;
 
-        check(so==1'b0,"Reset : SO should be 0");
+        check(so==1'b0,"Reset : SO should be 0");    //Checks that the serial output is zero.
 
         if(errors==0)
             $display("[PASS] Reset");
@@ -133,6 +134,7 @@ module tb_boundary_scan_cell;
         // 2. Capture-DR
         //----------------------------------------------------------------------
 
+        //Applies parallel input 1 and enables capture.
         pi = 1'b1;
 
         capture_dr = 1;
@@ -143,7 +145,7 @@ module tb_boundary_scan_cell;
 
         capture_dr = 0;
 
-        check(so==1'b1,"Capture-DR : SO should capture PI");
+        check(so==1'b1,"Capture-DR : SO should capture PI");    //Checks that SO reflects the captured value.
 
         if(errors==0)
             $display("[PASS] Capture-DR");
@@ -152,6 +154,7 @@ module tb_boundary_scan_cell;
         // 3. Shift-DR
         //----------------------------------------------------------------------
 
+        //Enables shifting and applies serial zero.
         shift_dr = 1;
 
         si = 0;
@@ -181,6 +184,7 @@ module tb_boundary_scan_cell;
 
         update_dr = 1;
 
+        //Transfers the current shift-register value into the update register.
         @(posedge tck);
 
         #1;
@@ -193,7 +197,7 @@ module tb_boundary_scan_cell;
 
         #1;
 
-        check(po==1,"EXTEST : PO should equal Update Register");
+        check(po==1,"EXTEST : PO should equal Update Register");    //Checks that the output is controlled by the update register, not PI.
 
         if(errors==0)
             $display("[PASS] Update-DR / EXTEST");
@@ -202,19 +206,19 @@ module tb_boundary_scan_cell;
         // 5. Functional Mode
         //----------------------------------------------------------------------
 
-        mode_extest = 0;
+        mode_extest = 0;    //Disables EXTEST
 
         pi = 0;
 
         #1;
 
-        check(po==0,"Functional Mode : PO should follow PI=0");
+        check(po==0,"Functional Mode : PO should follow PI=0");    //Verifies that PO follows PI.
 
         pi = 1;
 
         #1;
 
-        check(po==1,"Functional Mode : PO should follow PI=1");
+        check(po==1,"Functional Mode : PO should follow PI=1");    //Verifies the opposite input condition
 
         if(errors==0)
             $display("[PASS] Functional Mode");
@@ -223,6 +227,7 @@ module tb_boundary_scan_cell;
         // 6. Shift New Value + Update
         //----------------------------------------------------------------------
 
+        //Shifts a new zero into the shift register.
         shift_dr = 1;
 
         si = 0;
@@ -231,6 +236,7 @@ module tb_boundary_scan_cell;
 
         #1;
 
+        //Disables shifting and enables updating.
         shift_dr = 0;
 
         update_dr = 1;
@@ -239,15 +245,17 @@ module tb_boundary_scan_cell;
 
         #1;
 
+        //Transfers the newly shifted zero into the update register.
         update_dr = 0;
 
+        //Enables EXTEST while the parallel input is one.
         mode_extest = 1;
 
         pi = 1;
 
         #1;
 
-        check(po==0,"EXTEST : Updated value should drive output");
+        check(po==0,"EXTEST : Updated value should drive output");    //Verifies that the new update value overrides PI.
 
         if(errors==0)
             $display("[PASS] New Update Value");
@@ -256,7 +264,7 @@ module tb_boundary_scan_cell;
         // 7. Asynchronous Reset
         //----------------------------------------------------------------------
 
-        trst_n = 0;
+        trst_n = 0;    //Asserts reset without a clock edge.
 
         #1;
 
