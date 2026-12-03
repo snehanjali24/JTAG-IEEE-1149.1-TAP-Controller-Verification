@@ -31,7 +31,7 @@
 
 module tb_boundary_scan_register;
 
-    localparam NUM_CELLS = 16;
+    localparam NUM_CELLS = 16;    //Defines the number of scan cells.
 
     //--------------------------------------------------------------------------
     // Testbench Signals
@@ -49,15 +49,16 @@ module tb_boundary_scan_register;
     reg  tdi;
     wire tdo;
 
+    //16-bit parallel input and output buses.
     reg  [NUM_CELLS-1:0] pi;
     wire [NUM_CELLS-1:0] po;
 
     integer errors;
     integer i;
 
-    reg [NUM_CELLS-1:0] shift_pattern;
-    reg [NUM_CELLS-1:0] captured;
-    reg [NUM_CELLS-1:0] expected_po_extest;
+    reg [NUM_CELLS-1:0] shift_pattern;    //Stores the pattern to be shifted into the chain.
+    reg [NUM_CELLS-1:0] captured;        //Stores the observed serial output bits.
+    reg [NUM_CELLS-1:0] expected_po_extest;     //Stores the expected parallel output during EXTEST.
 
     //--------------------------------------------------------------------------
     // DUT
@@ -128,8 +129,9 @@ module tb_boundary_scan_register;
     initial
     begin
 
-        errors = 0;
+        errors = 0;    //Initializes the error counter.
 
+        //Asserts reset and disables scan operations.
         trst_n      = 0;
         capture_dr  = 0;
         shift_dr    = 0;
@@ -149,13 +151,13 @@ module tb_boundary_scan_register;
 
         @(negedge tck);
 
-        trst_n = 1;
+        trst_n = 1;    //Deasserts reset on the falling clock edge
 
         //----------------------------------------------------------------------
         // 1. Capture-DR
         //----------------------------------------------------------------------
 
-        pi = 16'hACE5;
+        pi = 16'hACE5;    //Applies a known 16-bit pattern to the parallel inputs.
 
         capture_dr = 1;
 
@@ -163,7 +165,7 @@ module tb_boundary_scan_register;
 
         #1;
 
-        capture_dr = 0;
+        capture_dr = 0;    //The complete scan chain captures the parallel input pattern.
 
         $display("[PASS] Capture-DR");
 
@@ -171,27 +173,27 @@ module tb_boundary_scan_register;
         // 2. Shift-DR
         //----------------------------------------------------------------------
 
-        shift_pattern = 16'h1234;
-        captured      = 16'h0000;
+        shift_pattern = 16'h1234;    //Defines the new serial input pattern.
+        captured      = 16'h0000;    //Initializes the variable used to reconstruct the captured serial output.
 
         shift_dr = 1;
 
-        for(i=0;i<NUM_CELLS;i=i+1)
+        for(i=0;i<NUM_CELLS;i=i+1)    //Performs exactly 16 shift cycles.
         begin
 
-            captured = {captured[NUM_CELLS-2:0],tdo};
+            captured = {captured[NUM_CELLS-2:0],tdo};    //This reconstructs the serial output word.
 
-            tdi = shift_pattern[i];
+            tdi = shift_pattern[i];    //Applies the next serial input bit.
 
-            @(posedge tck);
+            @(posedge tck);    //Waits for the shift operation to complete.
 
             #1;
 
         end
 
-        shift_dr = 0;
+        shift_dr = 0;    //Disables shifting.
 
-        check(captured==16'hACE5,
+        check(captured==16'hACE5,        //Verifies that the captured pattern was correctly shifted out.
               "Captured scan chain data mismatch");
 
         if(errors==0)
@@ -201,14 +203,16 @@ module tb_boundary_scan_register;
         // 3. Update-DR
         //----------------------------------------------------------------------
 
-        update_dr = 1;
+        update_dr = 1;    //Enables the update operation.
 
+        //Transfers the final shift-register values into the update registers.
         @(posedge tck);
 
         #1;
 
         update_dr = 0;
 
+        //This reverses the incoming pattern's bit ordering when calculating the final parallel output.
         for(i=0;i<NUM_CELLS;i=i+1)
             expected_po_extest[i] = shift_pattern[NUM_CELLS-1-i];
 
@@ -218,12 +222,13 @@ module tb_boundary_scan_register;
         // 4. EXTEST Mode
         //----------------------------------------------------------------------
 
-        mode_extest = 1;
+        mode_extest = 1;    //Enables scan-controlled output.
 
-        pi = 16'hFFFF;
+        pi = 16'hFFFF;    //Changes the functional parallel inputs to all ones.
 
         #1;
 
+        //Checks that the parallel outputs reflect the updated scan pattern rather than the functional input of FFFF.
         check(po==expected_po_extest,
              "EXTEST output mismatch");
 
@@ -234,8 +239,9 @@ module tb_boundary_scan_register;
         // 5. Functional Mode
         //----------------------------------------------------------------------
 
-        mode_extest = 0;
+        mode_extest = 0;    //Restores functional transparency.
 
+        //Checks that the output follows the parallel input.
         pi = 16'h5555;
 
         #1;
@@ -243,6 +249,7 @@ module tb_boundary_scan_register;
         check(po==16'h5555,
              "Functional mode mismatch (5555)");
 
+        //Checks the second alternating-bit pattern.
         pi = 16'hAAAA;
 
         #1;
