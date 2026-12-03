@@ -22,20 +22,22 @@
 
 module tb_jtag_top;
  
-    localparam DUT_WIDTH = 4;
-    localparam IR_WIDTH   = 3;
+    localparam DUT_WIDTH = 4;   //Four-bit multiplier operands.
+    localparam IR_WIDTH   = 3;  //Three-bit instruction register.
  
-    reg  tck, tms, trst_n, tdi;
-    wire tdo;
-    reg  [DUT_WIDTH-1:0]   a_func, b_func;
-    wire [2*DUT_WIDTH-1:0] y_func;
+    reg  tck, tms, trst_n, tdi;  //Declares the JTAG inputs as testbench-driven registers.
+    wire tdo; //Observes the serial JTAG output.
+    reg  [DUT_WIDTH-1:0]   a_func, b_func;  //Defines the functional multiplier inputs.
+    wire [2*DUT_WIDTH-1:0] y_func;   //Observes the multiplier's functional output.
+  //Observes internal debug signals from the top-level DUT.
     wire [3:0] dbg_tap_state;
     wire [IR_WIDTH-1:0] dbg_ir_out;
     wire dbg_mode_extest;
  
     integer errors;
     integer i;
- 
+
+ //Defines the three supported instruction values.
     localparam [IR_WIDTH-1:0] EXTEST         = 3'b000;
     localparam [IR_WIDTH-1:0] SAMPLE_PRELOAD = 3'b001;
     localparam [IR_WIDTH-1:0] BYPASS         = 3'b111;
@@ -76,11 +78,14 @@ module tb_jtag_top;
     // / shift / capture / update actually happen) AND the following falling
     // edge (where TDO becomes valid for the *next* sample), so that any
     // `tdo` read immediately after calling tap_edge() is up to date.
-    task tap_edge(input tms_val);
+
+ 
+ //Creates a helper task that advances the TAP controller by one complete TCK cycle.  
+ task tap_edge(input tms_val);
         begin
-            tms = tms_val;
-            @(posedge tck); #1;
-            @(negedge tck); #1;
+            tms = tms_val;   //Applies the requested TMS value.
+         @(posedge tck); #1;    //Waits for the rising edge, where the TAP state and scan registers update.
+         @(negedge tck); #1;    //Waits for the falling edge, where your top-level TDO register updates.
         end
     endtask
  
@@ -88,15 +93,17 @@ module tb_jtag_top;
     // Full Instruction Register scan, starting and ending at RUN_TEST_IDLE.
     // Instruction bits are driven LSB-first on TDI (standard convention).
     // -----------------------------------------------------------------
-    task load_instruction(input [IR_WIDTH-1:0] instr);
-        integer k;
+ task load_instruction(input [IR_WIDTH-1:0] instr);   //Creates a reusable task to load an instruction into the IR.
+        integer k;   //Declares the bit-position counter.
         begin
             tap_edge(1); // RTI          -> Select-DR-Scan
             tap_edge(1); // Select-DR-Scan -> Select-IR-Scan
             tap_edge(0); // Select-IR-Scan -> Capture-IR
             tap_edge(0); // Capture-IR     -> Shift-IR
-            for (k = 0; k < IR_WIDTH; k = k + 1) begin
+         for (k = 0; k < IR_WIDTH; k = k + 1) begin     //Applies the current instruction bit to TDI.
                 tdi = instr[k];
+
+          //- For the first and second bits, TMS = 0, so shifting continues.For the last bit, TMS = 1, so the TAP exits Shift-IR.
                 tap_edge((k == IR_WIDTH-1) ? 1 : 0); // last bit exits to Exit1-IR
             end
             tap_edge(1); // Exit1-IR -> Update-IR
@@ -113,31 +120,35 @@ module tb_jtag_top;
     task dr_scan(input integer len, input [15:0] tdi_in, output reg [15:0] tdo_out);
         integer k;
         begin
-            tdo_out = 16'h0000;
+            tdo_out = 16'h0000;     //Initializes the output reconstruction register.
             tap_edge(1); // RTI            -> Select-DR-Scan
             tap_edge(0); // Select-DR-Scan -> Capture-DR
             tap_edge(0); // Capture-DR     -> Shift-DR
+
+         //Executes the requested number of scan cycles.
             for (k = 0; k < len; k = k + 1) begin
                 tdo_out = {tdo_out[14:0], tdo};   // sample BEFORE this edge
-                tdi = tdi_in[k];
-                tap_edge((k == len-1) ? 1 : 0);    // last bit exits to Exit1-DR
+             tdi = tdi_in[k];    //Applies the next input scan bit.
+                tap_edge((k == len-1) ? 1 : 0);    // TMS remains zero for intermediate bits. TMS becomes one for the last bit to exit Shift-DR.
             end
             tap_edge(1); // Exit1-DR -> Update-DR
             tap_edge(0); // Update-DR -> RUN_TEST_IDLE
         end
     endtask
  
-    reg [15:0] scan_out;
-    reg [15:0] reversed_pattern;
+ reg [15:0] scan_out;   //Stores the scanned-out 16-bit data.
+ reg [15:0] reversed_pattern;    //Stores the bit-reversed input pattern needed to obtain the desired final chain contents.
  
     // Bit-reverse helper (see tb_boundary_scan_register.v for why this is
     // needed to predict the final chain state after shifting N bits in)
-    function [15:0] reverse16;
-        input [15:0] value;
-        integer b;
+
+//the scan chain shifts serially, and the desired final parallel register contents require accounting for the shift direction and bit order. 
+ function [15:0] reverse16;     //Defines a function that reverses the order of 16 bits.
+  input [15:0] value;        //Input pattern.
+        integer b;      //Bit counter.
         begin
-            for (b = 0; b < 16; b = b + 1)
-                reverse16[b] = value[15-b];
+         for (b = 0; b < 16; b = b + 1)         //Loops over all 16 positions.
+          reverse16[b] = value[15-b];          //Copies each input bit into its reversed position.
         end
     endfunction
  
@@ -149,7 +160,7 @@ module tb_jtag_top;
     initial begin
         errors = 0;
         trst_n = 0; tms = 1; tdi = 0; a_func = 0; b_func = 0;
-        @(negedge tck);
+     @(negedge tck);          //Deasserts reset and waits for signals to settle.
         trst_n = 1;
         #1;
  
@@ -157,10 +168,10 @@ module tb_jtag_top;
         // TEST 1: Post-reset default state must be BYPASS, functional
         // datapath must be fully transparent (mission mode) with TAP idle
         // ===============================================================
-        check(dbg_ir_out == BYPASS, "reset: instruction should default to BYPASS");
-        check(dbg_mode_extest == 1'b0, "reset: mode_extest should be 0 (not EXTEST)");
+     check(dbg_ir_out == BYPASS, "reset: instruction should default to BYPASS");         //Checks that the active instruction is BYPASS after reset.
+     check(dbg_mode_extest == 1'b0, "reset: mode_extest should be 0 (not EXTEST)");    //Checks that EXTEST is disabled.
  
-        tap_edge(0); // TLR -> RUN_TEST_IDLE
+     tap_edge(0); // TLR -> RUN_TEST_IDLE      Moves the TAP from Test-Logic-Reset to Run-Test/Idle.
  
         a_func = 4'd7; b_func = 4'd6; #1;
         check(y_func == (7*6), "functional mode (post-reset/BYPASS): y_func should equal a_func*b_func");
@@ -175,9 +186,11 @@ module tb_jtag_top;
         // TEST 2: SAMPLE/PRELOAD - functional path stays transparent while
         // JTAG non-intrusively samples the boundary
         // ===============================================================
-        load_instruction(SAMPLE_PRELOAD);
-        check(dbg_ir_out == SAMPLE_PRELOAD, "IR scan: instruction should be SAMPLE_PRELOAD");
-        check(dbg_mode_extest == 1'b0, "SAMPLE_PRELOAD: mode_extest must be 0 (transparent)");
+
+     
+     load_instruction(SAMPLE_PRELOAD);           //Loads the SAMPLE/PRELOAD instruction through the IR scan path.
+     check(dbg_ir_out == SAMPLE_PRELOAD, "IR scan: instruction should be SAMPLE_PRELOAD");   //Checks that the instruction was successfully loaded.
+     check(dbg_mode_extest == 1'b0, "SAMPLE_PRELOAD: mode_extest must be 0 ");  //Verifies that EXTEST remains disabled.
  
         a_func = 4'd5; b_func = 4'd3; #1;
         check(y_func == (5*3), "SAMPLE_PRELOAD: functional multiply must still work (transparent boundary)");
@@ -190,7 +203,11 @@ module tb_jtag_top;
  
         // Functional path must remain undisturbed by the SAMPLE DR-scan
         check(y_func == (5*3), "SAMPLE_PRELOAD: functional output undisturbed after DR-scan");
- 
+
+     //Purpose: Demonstrate non-intrusive boundary observation.
+
+
+     
         // ===============================================================
         // TEST 3: EXTEST - drive DUT inputs purely from the scan chain,
         // fully overriding the functional pins, and observe the result
@@ -198,9 +215,12 @@ module tb_jtag_top;
         // shows a controlled/preloaded pattern instead of the raw core
         // value, per correct EXTEST semantics)
         // ===============================================================
-        load_instruction(EXTEST);
-        check(dbg_ir_out == EXTEST, "IR scan: instruction should be EXTEST");
-        check(dbg_mode_extest == 1'b1, "EXTEST: mode_extest must be 1");
+
+
+     
+     load_instruction(EXTEST);   //Loads the EXTEST instruction.
+     check(dbg_ir_out == EXTEST, "IR scan: instruction should be EXTEST");    //Verifies the instruction.
+     check(dbg_mode_extest == 1'b1, "EXTEST: mode_extest must be 1");        //Verifies that EXTEST is active.
  
         // Drive functional pins to a DIFFERENT value than the scan-loaded
         // test vector, to prove EXTEST fully overrides / ignores them.
