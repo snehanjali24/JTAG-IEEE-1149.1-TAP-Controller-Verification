@@ -21,11 +21,11 @@
 
 
 module multiplier_4x4 #(
-    parameter WIDTH = 4
+    parameter WIDTH = 4  //WIDTH defines the operand width.
 ) (
     input  wire [WIDTH-1:0]   a,        // Multiplicand
     input  wire [WIDTH-1:0]   b,        // Multiplier
-    output wire [2*WIDTH-1:0] product   // Full-precision unsigned product
+    output wire [2*WIDTH-1:0] product   // Full-precision unsigned product Output width is twice the input width.
 );
  
     // Single-line combinational multiply. Synthesis tools will map this to a
