@@ -50,6 +50,7 @@ module tb_tap_controller;
     wire exit2_dr;
     wire update_dr;
 
+    //Observes the IR-related state-decode outputs.
     wire select_ir_scan;
     wire capture_ir;
     wire shift_ir;
@@ -64,7 +65,9 @@ module tb_tap_controller;
     // TAP State Encoding
     //--------------------------------------------------------------------------
 
-    localparam [3:0]
+    localparam [3:0]    //Defines the expected four-bit state values.
+
+    //These encodings must match the RTL implementation because the testbench compares the numeric state value.
         TEST_LOGIC_RESET = 4'd0,
         RUN_TEST_IDLE    = 4'd1,
         SELECT_DR_SCAN   = 4'd2,
@@ -141,7 +144,7 @@ module tb_tap_controller;
 
             #1;
 
-            if(tap_state !== expected_state)
+            if(tap_state !== expected_state)    //Case inequality also detects X and Z values.
             begin
 
                 $display("[FAIL] %0s",msg);
@@ -175,8 +178,8 @@ module tb_tap_controller;
 
         errors = 0;
 
-        trst_n = 0;
-        tms    = 1;
+        trst_n = 0;    //Asserts reset.
+        tms    = 1;    //Initializes TMS high.
 
         $display("\n====================================================");
         $display("         TAP CONTROLLER VERIFICATION");
@@ -186,13 +189,14 @@ module tb_tap_controller;
         // Reset
         //----------------------------------------------------------------------
 
+        //Deasserts reset after a falling edge.
         @(negedge tck);
 
         trst_n = 1;
 
         #1;
 
-        if(tap_state != TEST_LOGIC_RESET)
+        if(tap_state != TEST_LOGIC_RESET)    //Checks that the FSM is still in the reset state.
         begin
             $display("[FAIL] Reset failed");
             errors = errors + 1;
@@ -204,19 +208,19 @@ module tb_tap_controller;
         // DR Path
         //----------------------------------------------------------------------
 
-        step(0,RUN_TEST_IDLE,"TLR -> RTI");
-        step(1,SELECT_DR_SCAN,"RTI -> SELECT_DR");
-        step(0,CAPTURE_DR,"SELECT_DR -> CAPTURE_DR");
-        step(0,SHIFT_DR,"CAPTURE_DR -> SHIFT_DR");
-        step(0,SHIFT_DR,"SHIFT_DR Self Loop");
-        step(1,EXIT1_DR,"SHIFT_DR -> EXIT1_DR");
-        step(0,PAUSE_DR,"EXIT1_DR -> PAUSE_DR");
-        step(0,PAUSE_DR,"PAUSE_DR Self Loop");
-        step(1,EXIT2_DR,"PAUSE_DR -> EXIT2_DR");
-        step(0,SHIFT_DR,"EXIT2_DR -> SHIFT_DR");
-        step(1,EXIT1_DR,"SHIFT_DR -> EXIT1_DR");
-        step(1,UPDATE_DR,"EXIT1_DR -> UPDATE_DR");
-        step(0,RUN_TEST_IDLE,"UPDATE_DR -> RTI");
+        step(0,RUN_TEST_IDLE,"TLR -> RTI");    //This applies TMS = 0 and checks that the FSM moves from reset to idle.
+        step(1,SELECT_DR_SCAN,"RTI -> SELECT_DR");    //Checks the transition from idle to Select-DR-Scan.
+        step(0,CAPTURE_DR,"SELECT_DR -> CAPTURE_DR");    //Checks entry into Capture-DR.
+        step(0,SHIFT_DR,"CAPTURE_DR -> SHIFT_DR");    //Checks entry into Shift-DR.
+        step(0,SHIFT_DR,"SHIFT_DR Self Loop");    //Verifies that TMS = 0 keeps the FSM in Shift-DR.
+        step(1,EXIT1_DR,"SHIFT_DR -> EXIT1_DR");    //Exits shifting.
+        step(0,PAUSE_DR,"EXIT1_DR -> PAUSE_DR");    //Enters Pause-DR.
+        step(0,PAUSE_DR,"PAUSE_DR Self Loop");    //Verifies the pause self-loop.
+        step(1,EXIT2_DR,"PAUSE_DR -> EXIT2_DR");    //Exits the pause state.
+        step(0,SHIFT_DR,"EXIT2_DR -> SHIFT_DR");    //Resumes shifting.
+        step(1,EXIT1_DR,"SHIFT_DR -> EXIT1_DR");    //Exits the shift operation again.
+        step(1,UPDATE_DR,"EXIT1_DR -> UPDATE_DR");    //Enters Update-DR.
+        step(0,RUN_TEST_IDLE,"UPDATE_DR -> RTI");    //Returns to idle.
 
         if(errors==0)
             $display("[PASS] Complete DR Scan Path");
@@ -225,7 +229,7 @@ module tb_tap_controller;
         // IR Path
         //----------------------------------------------------------------------
 
-        step(1,SELECT_DR_SCAN,"RTI -> SELECT_DR");
+        step(1,SELECT_DR_SCAN,"RTI -> SELECT_DR");    //This moves the FSM from idle to Capture-IR and then Shift-IR.
         step(1,SELECT_IR_SCAN,"SELECT_DR -> SELECT_IR");
         step(0,CAPTURE_IR,"SELECT_IR -> CAPTURE_IR");
         step(0,SHIFT_IR,"CAPTURE_IR -> SHIFT_IR");
@@ -246,6 +250,7 @@ module tb_tap_controller;
         // Shortcut DR Path
         //----------------------------------------------------------------------
 
+        //Tests a path that skips Shift-DR.This verifies that the FSM can reach Update-DR directly from Capture-DR through Exit1-DR.
         step(1,SELECT_DR_SCAN,"RTI -> SELECT_DR");
         step(0,CAPTURE_DR,"SELECT_DR -> CAPTURE_DR");
         step(1,EXIT1_DR,"CAPTURE_DR -> EXIT1_DR");
@@ -259,9 +264,11 @@ module tb_tap_controller;
         // Return to Test Logic Reset
         //----------------------------------------------------------------------
 
+        //This sequence drives the FSM back into Test-Logic-Reset.
         step(1,SELECT_DR_SCAN,"RTI -> SELECT_DR");
         step(1,SELECT_IR_SCAN,"SELECT_DR -> SELECT_IR");
         step(1,TEST_LOGIC_RESET,"SELECT_IR -> RESET");
+        //Verify that the FSM remains in reset when TMS stays high.
         step(1,TEST_LOGIC_RESET,"RESET Self Loop");
         step(1,TEST_LOGIC_RESET,"RESET Self Loop");
 
@@ -272,14 +279,16 @@ module tb_tap_controller;
         // Asynchronous Reset
         //----------------------------------------------------------------------
 
+        //Moves the FSM out of reset.
         step(0,RUN_TEST_IDLE,"RESET -> RTI");
         step(1,SELECT_DR_SCAN,"RTI -> SELECT_DR");
 
+        //Asserts reset without waiting for TCK.
         trst_n = 0;
 
         #1;
 
-        if(tap_state != TEST_LOGIC_RESET)
+        if(tap_state != TEST_LOGIC_RESET)    //Checks that the FSM immediately returns to reset.
         begin
             $display("[FAIL] Asynchronous Reset");
             errors = errors + 1;
