@@ -23,7 +23,7 @@
 module instruction_decoder #(
     parameter IR_WIDTH = 3
 ) (
-    input  wire [IR_WIDTH-1:0] ir_out,
+    input  wire [IR_WIDTH-1:0] ir_out,    //Receives the currently active instruction from the instruction register.
  
     output wire                mode_extest,        // 1 = EXTEST selected
     output wire                sample_preload_sel,  // 1 = SAMPLE/PRELOAD selected
@@ -38,6 +38,6 @@ module instruction_decoder #(
     assign sample_preload_sel = (ir_out == SAMPLE_PRELOAD);
  
     // Safety default: BYPASS instruction OR any reserved/undefined code
-    assign bypass_sel         = ~(mode_extest | sample_preload_sel);
+    assign bypass_sel         = ~(mode_extest | sample_preload_sel);    //If neither EXTEST nor SAMPLE/PRELOAD is selected, BYPASS is activated.
  
 endmodule
