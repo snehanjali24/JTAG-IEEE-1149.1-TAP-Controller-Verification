@@ -43,7 +43,7 @@ module tb_bypass_register;
     reg  tdi;
     wire tdo;
 
-    integer errors;
+    integer errors;    //Counts failed checks
 
     //--------------------------------------------------------------------------
     // DUT
@@ -73,10 +73,10 @@ module tb_bypass_register;
     // Check Task
     //--------------------------------------------------------------------------
 
-    task automatic check;
+    task automatic check;    //Declares a reusable checking task & automatic provides separate local storage for each invocation
 
-        input cond;
-        input [255:0] msg;
+        input cond;    //Expected condition.
+        input [255:0] msg;    //Failure description.
 
         begin
 
@@ -96,8 +96,8 @@ module tb_bypass_register;
 
     initial
     begin
-        $dumpfile("tb_bypass_register.vcd");
-        $dumpvars(0,tb_bypass_register);
+        $dumpfile("tb_bypass_register.vcd");    //Creates a VCD waveform file.
+        $dumpvars(0,tb_bypass_register);    //Records the testbench hierarchy and its signals.
     end
 
     //--------------------------------------------------------------------------
@@ -107,7 +107,7 @@ module tb_bypass_register;
     initial
     begin
 
-        errors = 0;
+        errors = 0;    //Clears the error counter.
 
         trst_n     = 0;
         capture_dr = 0;
@@ -124,7 +124,7 @@ module tb_bypass_register;
 
         @(negedge tck);
 
-        trst_n = 1;
+        trst_n = 1;     //Waits for the falling edge and deasserts reset.
 
         #1;
 
@@ -138,6 +138,7 @@ module tb_bypass_register;
         // Capture-DR Verification
         //----------------------------------------------------------------------
 
+       
         tdi = 1'b1;
 
         capture_dr = 1'b1;
@@ -149,7 +150,7 @@ module tb_bypass_register;
         capture_dr = 1'b0;
 
         check(tdo == 1'b0,
-              "Capture-DR : BYPASS must capture fixed 0");
+              "Capture-DR : BYPASS must capture fixed 0");    //Verifies that the bypass register captured zero, not TDI.
 
         if(errors==0)
             $display("[PASS] Capture-DR");
@@ -158,6 +159,7 @@ module tb_bypass_register;
         // Shift-DR Verification
         //----------------------------------------------------------------------
 
+        // //Shifts a one into the register and checks then Shifts in zero and checks TDO = 0,Shifts another one and checks TDO = 1,Disables shifting.
         shift_dr = 1'b1;
 
         // Shift in '1'
