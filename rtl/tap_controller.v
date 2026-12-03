@@ -23,7 +23,7 @@
 
 module tap_controller (
     input  wire       tck,
-    input  wire       tms,
+    input  wire       tms,            //TMS selects the transition path.
     input  wire       trst_n,          // Asynchronous active-low TAP reset
  
     output wire [3:0] tap_state,       // Current state (debug/observability)
@@ -50,7 +50,9 @@ module tap_controller (
     // State encoding (one-hot NOT used intentionally; binary encoding
     // keeps the design compact and readable for review purposes)
     // ---------------------------------------------------------------
-    localparam [3:0]
+    localparam [3:0]        //Defines constant values of four bits.
+
+        //Assigns binary encodings to the first nine states.
         TEST_LOGIC_RESET = 4'd0,
         RUN_TEST_IDLE    = 4'd1,
         SELECT_DR_SCAN   = 4'd2,
@@ -60,6 +62,7 @@ module tap_controller (
         PAUSE_DR         = 4'd6,
         EXIT2_DR         = 4'd7,
         UPDATE_DR        = 4'd8,
+    //Assigns the remaining seven states.
         SELECT_IR_SCAN   = 4'd9,
         CAPTURE_IR       = 4'd10,
         SHIFT_IR         = 4'd11,
@@ -75,7 +78,7 @@ module tap_controller (
     // ---------------------------------------------------------------
     always @(posedge tck or negedge trst_n) begin
         if (!trst_n)
-            state <= TEST_LOGIC_RESET;
+            state <= TEST_LOGIC_RESET;        //Reset forces the controller into Test-Logic-Reset.
         else
             state <= next_state;
     end
@@ -85,26 +88,26 @@ module tap_controller (
     // ---------------------------------------------------------------
     always @(*) begin
         case (state)
-            TEST_LOGIC_RESET : next_state = tms ? TEST_LOGIC_RESET : RUN_TEST_IDLE;
-            RUN_TEST_IDLE    : next_state = tms ? SELECT_DR_SCAN   : RUN_TEST_IDLE;
+            TEST_LOGIC_RESET : next_state = tms ? TEST_LOGIC_RESET : RUN_TEST_IDLE;    //TMS = 1: Stay in reset
+            RUN_TEST_IDLE    : next_state = tms ? SELECT_DR_SCAN   : RUN_TEST_IDLE;    //TMS = 1: Enter Select-DR-Scan.
  
-            SELECT_DR_SCAN   : next_state = tms ? SELECT_IR_SCAN   : CAPTURE_DR;
-            CAPTURE_DR       : next_state = tms ? EXIT1_DR         : SHIFT_DR;
-            SHIFT_DR         : next_state = tms ? EXIT1_DR         : SHIFT_DR;
-            EXIT1_DR         : next_state = tms ? UPDATE_DR        : PAUSE_DR;
-            PAUSE_DR         : next_state = tms ? EXIT2_DR         : PAUSE_DR;
-            EXIT2_DR         : next_state = tms ? UPDATE_DR        : SHIFT_DR;
-            UPDATE_DR        : next_state = tms ? SELECT_DR_SCAN   : RUN_TEST_IDLE;
+            SELECT_DR_SCAN   : next_state = tms ? SELECT_IR_SCAN   : CAPTURE_DR;        //TMS = 1: Move towards instruction register path.
+            CAPTURE_DR       : next_state = tms ? EXIT1_DR         : SHIFT_DR;            //TMS = 1: Skip shifting and enter Exit1-DR.
+            SHIFT_DR         : next_state = tms ? EXIT1_DR         : SHIFT_DR;            //TMS = 1: Exit the shift operation.
+            EXIT1_DR         : next_state = tms ? UPDATE_DR        : PAUSE_DR;            //TMS = 1: Update the shifted data.
+            PAUSE_DR         : next_state = tms ? EXIT2_DR         : PAUSE_DR;            //TMS = 1: Enter Exit2-DR.
+            EXIT2_DR         : next_state = tms ? UPDATE_DR        : SHIFT_DR;            //TMS = 1: Go to Update-DR.
+            UPDATE_DR        : next_state = tms ? SELECT_DR_SCAN   : RUN_TEST_IDLE;        //TMS = 1: Start another DR selection path.
  
-            SELECT_IR_SCAN   : next_state = tms ? TEST_LOGIC_RESET : CAPTURE_IR;
-            CAPTURE_IR       : next_state = tms ? EXIT1_IR         : SHIFT_IR;
-            SHIFT_IR         : next_state = tms ? EXIT1_IR         : SHIFT_IR;
+            SELECT_IR_SCAN   : next_state = tms ? TEST_LOGIC_RESET : CAPTURE_IR;            //TMS = 1: Return to Test-Logic-Reset.
+            CAPTURE_IR       : next_state = tms ? EXIT1_IR         : SHIFT_IR;            //Selects shifting or exits the IR path
+            SHIFT_IR         : next_state = tms ? EXIT1_IR         : SHIFT_IR;            //Continues shifting while TMS is zero.
             EXIT1_IR         : next_state = tms ? UPDATE_IR        : PAUSE_IR;
             PAUSE_IR         : next_state = tms ? EXIT2_IR         : PAUSE_IR;
             EXIT2_IR         : next_state = tms ? UPDATE_IR        : SHIFT_IR;
             UPDATE_IR        : next_state = tms ? SELECT_DR_SCAN   : RUN_TEST_IDLE;
  
-            default          : next_state = TEST_LOGIC_RESET; // Safe recovery
+            default          : next_state = TEST_LOGIC_RESET; // Safe recovery  if the FSM enters an undefined state.
         endcase
     end
  
@@ -112,8 +115,9 @@ module tap_controller (
     // Moore output decode (combinational, one-hot decode of current state)
     // ---------------------------------------------------------------
     assign tap_state        = state;
-    assign test_logic_reset = (state == TEST_LOGIC_RESET);
-    assign run_test_idle    = (state == RUN_TEST_IDLE);
+    assign test_logic_reset = (state == TEST_LOGIC_RESET);  //The output is high only when the FSM is in the reset state bcoz of one hot
+    assign run_test_idle    = (state == RUN_TEST_IDLE);        //The output is high only in Run-Test/Idle.
+    //The remaining assignments follow exactly the same logic....
     assign select_dr_scan   = (state == SELECT_DR_SCAN);
     assign capture_dr       = (state == CAPTURE_DR);
     assign shift_dr         = (state == SHIFT_DR);
